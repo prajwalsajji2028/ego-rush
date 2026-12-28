@@ -1,0 +1,26 @@
+{
+  "name": "ego-rush",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "start": "vite preview --host 0.0.0.0",
+    "build": "vite build",
+    "test": "node --test",
+    "prestart": "npm run build",
+    "test:browser": "node scripts/browser.mjs",
+    "test:practice": "node scripts/practice.mjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^6.0.1",
+    "@fontsource/barlow-condensed": "^6.0.1",
+    "lucide": "^1.96.0",
+    "three": "^0.188.0",
+    "vite": "^8.4.6",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
