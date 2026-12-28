@@ -33,8 +33,10 @@ export function attach(server){
   const rooms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:65536})
   server.on('upgrade',(req,socket,head)=>{
     if(req.url!=='/match')return
-    if(req.headers.origin&&(!URL.canParse(req.headers.origin)||new URL(req.headers.origin).host!==req.headers.host)){
-      socket.destroy();return
+    const allow=process.env.ALLOW_ORIGIN
+    if(allow!=='*'&&req.headers.origin){
+      const ok=URL.canParse(req.headers.origin)&&(new URL(req.headers.origin).host===req.headers.host||(allow&&allow.split(',').includes(req.headers.origin)))
+      if(!ok){socket.destroy();return}
     }
     wss.handleUpgrade(req,socket,head,c=>wss.emit('connection',c))
   })

@@ -1,53 +1,56 @@
 # Ego Rush
 
-A first-person 5v5 football game for desktop browsers. Three.js renders the enclosed training pitch and the animated practice mannequins. A Node WebSocket server simulates play at 60 ticks per second and sends snapshots 30 times per second.
+A first-person **5v5 and 3v3 football game** for desktop browsers, built with **Three.js** and a **60 Hz realistic football physics engine**. Play online over WebSockets or instantly against AI squads on static hosting (Vercel).
 
-## Play
+## Features
 
-Use a current desktop browser with WebGL 2, a keyboard and a mouse. Install dependencies with `npm ci`, then launch the built game with `npm start`. Open [the local game](http://localhost:5173/). For development use `npm run dev`.
-
-**Quick Match** puts you into a running public game or starts one immediately. **Create Room** opens a private lobby. Friends on the same network open the network URL printed in the terminal, choose **Join Room**, and enter your room code. Each side gets four human or bot outfielders and one AI keeper. If someone leaves, a bot takes over. Rooms and scores stay in memory until the last player leaves. The server is for local play or a trusted LAN. Public internet play requires a hosted server with WebSocket support.
-
-**Solo Practice** starts immediately on the same 44 × 68 m pitch with an open goal. It runs locally without joining a room. You can dribble freely or work on finishing. There is no timer. The next attempt starts automatically after a goal, a save or 2.7 seconds of loose ball time. The shot and goal counters last until you end practice.
-
-| Practice key | Action |
-|---|---|
-| T | Reset at the current spot with full stamina and Overdrive. |
-| V | Cycle through centre, left wing, right wing, long range and midfield. |
-| G | Toggle the AI goalkeeper and reset the ball. |
-| Esc | Pause, resume or end practice. |
+- **Realistic 3D Football Physics**: `9.81 m/s²` gravity, quadratic aerodynamic drag with drag-crisis transition, 3D **Magnus spin** (sidespin curl, topspin dip, backspin loft), low-spin knuckleball vortex flutter, spin-coupled turf bounce & rolling resistance, cylindrical goalpost/crossbar ricochets, soft goal nets, and goalkeeper parries.
+- **Free-Body Ball & Foot-Control Circle**: The ball is an independent rigid body—keep it inside your `1.48 m` control circle to dribble, shield, scoop out of corners, and sprint without losing control.
+- **Run-Up Strikes & Live 3D Trajectory Preview**: Hold `LMB` while standing or running to preview the 3D shot trajectory in real time and release to smash stationary or moving balls in stride.
+- **Strike-Point Selector (`Hold Alt + Mouse`) & Mid-Air Steering**: Pick the exact point of contact on the ball (standing or running) to control curl, topspin dip, or loft, and steer airborne balls with your mouse according to your selected shot mode (`Drive`, `Curve`, `Knuckle`, `Free Kick`).
+- **Slide Tackles, Ragdoll Knockdowns & Free Kicks**: Defend with clean ball-first slide tackles (`LMB` on prompt or `Ctrl + LMB`) with stand-up recovery; off-the-ball fouls in the attacking half award Free Kicks with a jumping 3-man defensive wall.
+- **5v5, 3v3 & Solo Practice**: Auto-matchmaking for **Quick 5v5** and **Quick 3v3**, private room lobbies, and untimed **Solo Practice** on an expanded `60 × 92 m` pitch.
+- **Rigged 3D Character Mesh & First-Person Body**: Anatomically rigged `mesh.obj` players with keyframed Jog, Sprint, Kick, Slide Tackle, Stand-Up, Jump, Dive, and Ragdoll animations—including visible first-person legs and hands.
+- **Team Comms & Copyright-Free EDM Soundtrack**: Team-only tactical pings (`F`), live text chat (`Enter`, `All`/`Team`), quick callouts (`H / J / K`), Push-to-Talk voice (`Hold B`), and a procedural 128 BPM Melodic EDM Web Audio soundtrack with independent volume & mute settings.
 
 ## Controls
 
 | Input | Action |
 |---|---|
-| WASD and mouse | Move and aim. Run into a loose ball to take possession. |
-| Shift + W | Dash, then sprint. Ease off to recover stamina. |
-| S with the ball | Stop and pull back. |
-| Ctrl / Space | Crouch / jump |
-| Left mouse | Hold to charge, release to shoot. Look higher for lift. |
-| Right mouse | Pass toward a teammate in your view. |
-| Wheel or 1, 2, 3 | Drive, Curve, Knuckle |
-| Space + left / right mouse | Attempt a header / volley on an incoming loose ball. |
-| Q with A or D | Quick sidestep |
-| E | Rainbow flick |
-| C | Call for a pass in 5v5. The call lasts two seconds. |
-| X | Overdrive at 100% |
-| Hold R | Face and track the ball |
-| Tab / Esc | Scoreboard / match menu in 5v5. The online match keeps running. |
+| `W A S D` + Mouse | Move and aim |
+| `Shift + W` | Dash & sprint |
+| `Ctrl` / `Space` | Crouch / Jump |
+| `LMB` (Hold & Release) | Charge shot with live 3D trajectory preview (or Run-Up Strike) |
+| `LMB` (on opponent prompt) / `Ctrl + LMB` | Slide tackle (ball-first prevents fouls) |
+| `RMB` | Pass toward teammate |
+| `Hold Alt + Mouse` (`Backspace` reset) | Select ball strike point (works standing or running) |
+| Mouse Wheel or `1 / 2 / 3 / 4` | Drive / Curve / Knuckle / Free Kick |
+| `Space + LMB / RMB` | Header / Volley |
+| `Q + A/D` / `S` / `E` | Sidestep / Drag back / Rainbow flick |
+| `F` | Tactical team ping (AI teammates move into region & continue playing) |
+| `C` / `X` | Call for pass / Overdrive (at 100%) |
+| `Enter` / `Hold B` / `H J K` | In-game chat (`Tab`: All/Team) / Push-to-Talk voice / Quick callouts |
+| `R` / `V` / `G` (Solo Practice) | Reset ball / Next spot / Toggle AI keeper |
+| `Tab` / `Esc` | Scoreboard / Menu |
 
-Outfielders accelerate up to 5.1 m/s on foot or 4.5 m/s with the ball before sprinting. Bot teammates spread out, run onto passes and look for shooting opportunities. Defend by marking opponents, intercepting passes and blocking shots. Contact between outfielders leaves possession with the ball carrier.
+## Local Development
 
-For a curve, sweep left or right during the charge. Final aim sets the initial heading. Sweep, strafing, speed and charge determine spin. A special shot on cooldown becomes a drive. Shots and passes pressed up to 150 ms before reception are buffered for a first touch.
+```bash
+npm ci
+npm run dev      # Dev server + WebSocket match server on http://localhost:5173
+npm start        # Production build + preview server on http://localhost:5173
+```
 
-## Performance and tests
+## Deploying to Vercel
 
-Auto changes 3D resolution to target 60 FPS while keeping the HUD at full size. The model uses three mesh densities based on distance. Settings include a live FPS and ping counter. Results vary with browser acceleration, display resolution, thermal limits and other applications.
+1. Import the repository in **Vercel** (`vercel.json` is preconfigured with `npm run build` → `dist/`).
+2. Visitors can immediately play **Quick 5v5**, **Quick 3v3**, and **Solo Practice** via built-in local AI auto-matchmaking with zero backend setup.
+3. *(Optional — Online Multiplayer)*: Deploy the standalone WebSocket server (`npm run server`, listening on `PORT`, with `/health` and `ALLOW_ORIGIN=*`) on Render, Railway, or Fly.io, then set `VITE_WS_URL=wss://<your-ws-host>/match` in Vercel's Environment Variables to enable cross-player online matchmaking, private rooms, and voice/text chat.
 
-- `npm test` runs the simulation checks.
-- `node scripts/scrimmage.mjs` simulates a full bot match and reports passing, shooting and scoring totals.
-- `npm run test:practice` checks the practice controls, goals, pause and return to 5v5 using Playwright with the server running.
-- With the server running, `npx playwright install chromium` followed by `npm run test:browser` runs a two-client test. It uses Chromium with Vulkan for the Intel Linux test machine. Set GAME_URL to use a different local port.
-- `npm run build` makes the client bundle. Serving only the static files omits the match server.
+## Tests
 
-The original SketchUp archive is preserved in the project folder. The live game uses procedurally modeled mannequins and a sphere. Archived art studies are excluded from the browser bundle. [Artwork prompts](ART.md) and [screenshots](screenshots/) are available in the project.
+```bash
+npm test                  # Run simulation & server unit tests
+node scripts/scrimmage.mjs # Simulate a full 5v5 AI match
+npm run build             # Verify production Vite bundle
+```

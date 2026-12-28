@@ -7,12 +7,13 @@ const $=s=>document.getElementById(s)
 const icons={Volume2,Target,Settings,Maximize,Zap,Users,LogIn,Keyboard,Pencil,Signal,ChevronRight,ChevronsRight}
 document.querySelectorAll('[data-icon]').forEach(n=>n.replaceWith(createElement(icons[n.dataset.icon])))
 const panel=$('panel'),overlay=$('overlay'),game=$('game')
-let config={name:'Striker',sound:true,sensitivity:35,detail:'Auto',stats:false}
+let config={name:'Striker',sound:true,music:true,musicVol:70,sensitivity:35,detail:'Auto',stats:false}
 try{Object.assign(config,JSON.parse(localStorage.egoRush))}catch{}
+music.setVolume(config.musicVol??70)
 function save(){
   try{localStorage.egoRush=JSON.stringify(config)}catch{}
   $('name').textContent=config.name
-  $('sound').replaceChildren(createElement(config.sound?Volume2:VolumeX))
+  $('sound').replaceChildren(createElement(config.sound||config.music?Volume2:VolumeX))
 }
 save()
 let context
@@ -31,7 +32,11 @@ function toast(text){
   toastTimer=setTimeout(()=>$('toast').hidden=true,2700)
 }
 document.addEventListener('click',e=>{if(e.target.closest('button'))effect()})
-$('sound').onclick=()=>{config.sound=!config.sound;save();music.setEnabled(config.sound)}
+$('sound').onclick=()=>{
+  const next=!(config.sound||config.music)
+  config.sound=next;config.music=next
+  save();music.setEnabled(config.music)
+}
 $('full').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen()
     else await document.documentElement.requestFullscreen()}catch{toast('Fullscreen unavailable in this browser.')}
@@ -59,12 +64,16 @@ $('profile').onclick=()=>{
   $('edit').onsubmit=e=>{e.preventDefault();config.name=$('nick').value.trim()||'Striker';save();close()}
 }
 function settings(back=close){
-  dialog('Settings','<label>Mouse sensitivity <output id="sense"></output><input type="range" min="1" max="100" id="sensitivity"></label><label>Resolution <select id="detail"><option>Auto</option><option>Low</option><option>High</option></select></label><label>Sound effects <input type="checkbox" id="audio"></label><label>Show FPS and ping <input type="checkbox" id="stats"></label><p class="muted">Auto adjusts resolution to keep play smooth. All modes use the same visual effects.</p>'+btn('done','Done',true),back)
+  dialog('Settings','<label>Mouse sensitivity <output id="sense"></output><input type="range" min="1" max="100" id="sensitivity"></label><label>Resolution <select id="detail"><option>Auto</option><option>Low</option><option>High</option></select></label><label>Sound effects <input type="checkbox" id="audio"></label><label>EDM music <input type="checkbox" id="bgm"></label><label>Music volume <output id="mvolOut"></output><input type="range" min="0" max="100" id="mvol"></label><label>Show FPS and ping <input type="checkbox" id="stats"></label><p class="muted">Auto adjusts resolution to keep play smooth. All modes use the same visual effects.</p>'+btn('done','Done',true),back)
   $('detail').value=config.detail;$('sensitivity').value=config.sensitivity;$('sense').value=config.sensitivity
-  $('audio').checked=config.sound;$('stats').checked=config.stats
+  $('audio').checked=config.sound;$('bgm').checked=config.music!==false
+  $('mvol').value=config.musicVol??70;$('mvolOut').value=(config.musicVol??70)+'%'
+  $('stats').checked=config.stats
   $('sensitivity').oninput=e=>{$('sense').value=config.sensitivity=+e.target.value;save()}
   $('detail').onchange=e=>{config.detail=e.target.value;save()}
-  $('audio').onchange=e=>{config.sound=e.target.checked;save();music.setEnabled(config.sound)}
+  $('audio').onchange=e=>{config.sound=e.target.checked;save()}
+  $('bgm').onchange=e=>{config.music=e.target.checked;save();music.setEnabled(config.music)}
+  $('mvol').oninput=e=>{config.musicVol=+e.target.value;$('mvolOut').value=config.musicVol+'%';music.setVolume(config.musicVol);save()}
   $('stats').onchange=e=>{config.stats=e.target.checked;save()}
   $('done').onclick=back
 }
@@ -72,7 +81,7 @@ $('settings').onclick=()=>settings()
 function controls(back=close){
   const rows=[['Move','W A S D'],['Dash, then sprint','Shift + W'],['Jump','Space'],['Crouch / Slide','Ctrl / Ctrl+LMB'],['Drag back','S on ball'],['Sidestep','Q + A/D'],['Rainbow flick','E'],['Call for a pass','C'],['Ping spot (team)','F'],['Chat / Voice (PTT)','Enter / Hold B'],['Quick callouts','H / J / K'],['Overdrive','X'],['Charge / Slide Tackle','LMB'],['Pass','RMB'],['Strike point','Hold Alt + Mouse'],['Header / Volley','Space + LMB / RMB'],['Change shot','Wheel / 1-4'],['Scoreboard / Menu','Tab / Esc']]
   const keys=list=>'<div>'+list.map(([action,key])=>'<div class="key">'+action+'<kbd>'+key+'</kbd></div>').join('')+'</div>'
-  dialog('Controls','<div class="grid">'+keys(rows.slice(0,9))+keys(rows.slice(9))+'</div><h3>On the pitch</h3><p class="muted">Run into the ball to control it. Aim up for lift. For a curve, sweep your mouse left or right while charging. Strafing and speed add spin. Knuckle shots dip and swerve. Special shots fire as drives during cooldown.<br>Time headers and volleys with a loose ball at head or foot height. Walk to recover stamina. Use Overdrive at 100% for eight seconds of extra speed and power.</p><h3>Solo practice</h3><p class="muted">R resets the ball. V changes your starting spot. G toggles the keeper. F toggles free-kick wall mode.</p>'+btn('ok','Got it',true),back,true)
+  dialog('Controls','<div class="grid">'+keys(rows.slice(0,9))+keys(rows.slice(9))+'</div><h3>On the pitch</h3><p class="muted">The ball is a free rigid body—keep it inside your foot-control circle to dribble and shield it. Hold LMB while running or standing to preview your 3D trajectory and release to strike (works as a Run-Up Strike on stationary balls!). Hold Alt + move mouse to pick the exact strike point on the ball for curl, loft, or topspin dip, and steer airborne balls with your mouse.<br>When defending, left-click on the prompt for a Slide Tackle (winning the ball first prevents fouls). Press F to ping a run for your team, Enter to chat, and hold B for voice.</p><h3>Solo practice</h3><p class="muted">R resets the ball. V changes your starting spot. G toggles the keeper. Scroll to 04 Free Kick for dead-ball strike-point practice.</p>'+btn('ok','Got it',true),back,true)
   $('ok').onclick=back
 }
 $('controls').onclick=()=>controls()
@@ -179,7 +188,7 @@ function startLocalMatch(size=5){
   previous=null
   $('home').hidden=true;game.hidden=false;$('comms').hidden=false
   accumulator=0;frameTime=performance.now()
-  music.start(config.sound)
+  music.start(config.music!==false)
   lock();frameId=requestAnimationFrame(draw)
 }
 function request(type,code,size=5){
@@ -207,7 +216,7 @@ $('practice').onclick=()=>{
   slot=0;playing=true;paused=false;keys.clear();a.style=0;placeBall()
   $('home').hidden=true;game.hidden=false;$('comms').hidden=false
   accumulator=0;frameTime=performance.now()
-  music.start(config.sound)
+  music.start(config.music!==false)
   lock();frameId=requestAnimationFrame(draw)
 }
 $('quick').onclick=()=>request('quick',undefined,5)

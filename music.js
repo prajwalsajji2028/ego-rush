@@ -18,8 +18,8 @@ const LEAD=[
   415.30, 0, 466.16, 523.25, 0, 466.16, 415.30, 0
 ]
 
-let ctx,master,pump,noiseBuf,timer,step=0,running=false,muted=false,ducked=false
-const targetGain=()=>running&&!muted?(ducked?.03:.105):0
+let ctx,master,pump,noiseBuf,timer,step=0,running=false,muted=false,ducked=false,volScale=.7
+const targetGain=()=>running&&!muted?(ducked?.03:.115*volScale):0
 
 function ensure(){
   if(!window.AudioContext)return null
@@ -132,6 +132,10 @@ export const music={
   setEnabled(enabled){
     muted=!enabled
     if(master&&ctx)master.gain.setTargetAtTime(targetGain(),ctx.currentTime,.08)
+  },
+  setVolume(pct){
+    volScale=Math.max(0,Math.min(1,pct/100))
+    if(master&&ctx)master.gain.setTargetAtTime(targetGain(),ctx.currentTime,.06)
   },
   duck(on){
     ducked=!!on

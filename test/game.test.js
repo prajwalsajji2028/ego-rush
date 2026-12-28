@@ -1,6 +1,9 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {createServer} from 'node:http'
+import WebSocket from 'ws'
 import {match,start,step,curveSpin,practice,resetPractice,canKick,tackleTarget,L,W,GOAL,BAR,BALL_R} from '../match.js'
+import {attach} from '../server.js'
 function fixture(){
   const m=match()
   start(m);m.phase='play'
@@ -374,4 +377,32 @@ test('3v3 mode creates 3 players per team (2 outfielders + 1 keeper) and simulat
   start(m);m.phase='play'
   for(let i=0;i<180;i++)step(m,[])
   assert(m.clock>2.5&&m.ball.y>=BALL_R)
+})
+test('WebSocket server auto-matches 3v3 players and relays team/all chat',async()=>{
+  const srv=createServer()
+  attach(srv)
+  await new Promise(r=>srv.listen(0,'127.0.0.1',r))
+  const port=srv.address().port
+  const connectClient=()=>new Promise((resolve,reject)=>{
+    const ws=new WebSocket('ws://127.0.0.1:'+port+'/match')
+    const msgs=[]
+    ws.on('message',d=>msgs.push(JSON.parse(d)))
+    ws.on('open',()=>resolve({ws,msgs}))
+    ws.on('error',reject)
+  })
+  const c1=await connectClient(),c2=await connectClient()
+  c1.ws.send(JSON.stringify({type:'quick',size:3,name:'Alice'}))
+  await new Promise(r=>setTimeout(r,60))
+  c2.ws.send(JSON.stringify({type:'quick',size:3,name:'Bob'}))
+  await new Promise(r=>setTimeout(r,80))
+  const s1=c1.msgs.find(m=>m.slot!=null),s2=c2.msgs.find(m=>m.slot!=null)
+  assert.equal(s1.slot,0);assert.equal(s2.slot,3)
+  const snap=c2.msgs.find(m=>m.teamSize===3)
+  assert.equal(snap.players.length,6)
+  c1.ws.send(JSON.stringify({type:'chat',text:'GL HF',scope:'all'}))
+  await new Promise(r=>setTimeout(r,60))
+  const chat=c2.msgs.find(m=>m.type==='chat'&&m.text==='GL HF')
+  assert.equal(chat.name,'Alice')
+  c1.ws.close();c2.ws.close()
+  await new Promise(r=>srv.close(r))
 })

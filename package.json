@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "start": "vite preview --host 0.0.0.0",
+    "server": "node server-standalone.js",
     "build": "vite build",
     "test": "node --test",
     "prestart": "npm run build",

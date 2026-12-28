@@ -15,6 +15,7 @@ export function prepare(){
   if(renderer)return
   const el=document.createElement('canvas')
   el.id='world';document.body.prepend(el)
+  el.addEventListener('webglcontextlost',e=>{e.preventDefault()})
   renderer=new T.WebGLRenderer({canvas:el,alpha:false,antialias:false,powerPreference:'high-performance'})
   startAssets.then(()=>renderer.compile(scene,camera))
 }
@@ -22,6 +23,7 @@ const mapScale=79/L
 const TAU=2*Math.PI,blue='#1deaff',orange='#ff3e38',white='#f6ffff',night='#04132bdb',teams=[blue,orange]
 const sin=Math.sin,cos=Math.cos,abs=Math.abs
 let c,w,h,f,eye,cy,sy,cp,sp,me,zoom=1,crouch=0,ui,last=0,fps=60,ratio=.9,count=0,windowStart=0
+let bannerSeq=-1,bannerText='',bannerCol=blue,bannerUntil=0
 const trail=[]
 const mix=(v,t,n)=>v+(t-v)*n
 function interp(p,q,n){
@@ -198,6 +200,19 @@ function hud(m,ps,b,a,config,ping,t){
     const text=me.ragdoll>0?'TACKLED!':me.pull?'DRAG BACK':me.air?(me.attempt===1?'HEADER':'VOLLEY'):runUp?'RUN-UP STRIKE':airControl?'STEER  ·  '+style:style
     const bw=airControl||runUp?176:116
     rect(x-bw/2,y-60,bw,29,night);label(text,x,y-39,19,me.ragdoll>0?orange:runUp?'#ffdb54':color)
+  }
+  // Crisp broadcast-style event callout banner for saves, posts, blocks, clean slides, and free kicks.
+  if(m.event&&m.seq!==bannerSeq){
+    bannerSeq=m.seq
+    const ev=m.event.name,who=ps[m.event.i]?.name?.toUpperCase()||''
+    const map={Post:['OFF THE WOODWORK!','#ffdb54'],Save:['SAVE  ·  '+who,'#1deaff'],Block:['BLOCKED  ·  '+who,'#ff8c42'],Slide:['CLEAN SLIDE  ·  '+who,'#7dffb3'],'Free kick':['FREE KICK  ·  '+who,'#ffdb54']}
+    if(map[ev]){bannerText=map[ev][0];bannerCol=map[ev][1];bannerUntil=t+1350}
+  }
+  if(t<bannerUntil&&m.phase==='play'){
+    const bw=Math.max(190,bannerText.length*11+36)
+    polygon(night,[x-bw/2,76],[x+bw/2,76],[x+bw/2-10,108],[x-bw/2-10,108])
+    rect(x-bw/2,76,bw,2.5,bannerCol)
+    label(bannerText,x,99,19,bannerCol)
   }
   if(m.phase==='kickoff'){
     rect(x-99,87,198,40,night)
