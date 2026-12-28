@@ -31,7 +31,9 @@ function toast(text){
   clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false
   toastTimer=setTimeout(()=>$('toast').hidden=true,2700)
 }
-document.addEventListener('click',e=>{if(e.target.closest('button'))effect()})
+document.addEventListener('click',e=>{music.unlock();if(e.target.closest('button'))effect()})
+document.addEventListener('pointerdown',()=>music.unlock(),{passive:true})
+document.addEventListener('keydown',()=>music.unlock(),{passive:true})
 $('sound').onclick=()=>{
   const next=!(config.sound||config.music)
   config.sound=next;config.music=next
@@ -192,7 +194,7 @@ function startLocalMatch(size=5){
   lock();frameId=requestAnimationFrame(draw)
 }
 function request(type,code,size=5){
-  prepare()
+  prepare();music.unlock()
   if(connected()){
     if(type==='quick'){toast('Auto-matching '+size+'v'+size+'…');lock()}
     send({type,code,size,name:config.name})
@@ -295,7 +297,7 @@ function connect(){
     if(!playing||m.round!==previous?.round){
       a={yaw:m.players[slot].team?Math.PI:0,pitch:.16,style:playing?a.style:0}
       previous=null;frames.length=0;playback=m.clock;frameTime=performance.now()
-      if(!playing){close();$('home').hidden=true;game.hidden=false;$('comms').hidden=false;paused=false;playing=true;keys.clear();music.start(config.sound);frameId=requestAnimationFrame(draw)}
+      if(!playing){close();$('home').hidden=true;game.hidden=false;$('comms').hidden=false;paused=false;playing=true;keys.clear();music.start(config.music!==false);frameId=requestAnimationFrame(draw)}
       flush()
     }
     frames.push(m)
@@ -325,7 +327,7 @@ function flush(){
   lastSend=performance.now();clearTaps(a)
 }
 function resume(){
-  close();paused=false;music.start(config.sound);lock()
+  close();paused=false;music.start(config.music!==false);lock()
 }
 function pause(){
   if(!playing)return

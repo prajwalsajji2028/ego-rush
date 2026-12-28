@@ -19,7 +19,7 @@ const LEAD=[
 ]
 
 let ctx,master,pump,noiseBuf,timer,step=0,running=false,muted=false,ducked=false,volScale=.7
-const targetGain=()=>running&&!muted?(ducked?.03:.115*volScale):0
+const targetGain=()=>running&&!muted?(ducked?.06:.28*volScale):0
 
 function ensure(){
   if(!window.AudioContext)return null
@@ -108,7 +108,7 @@ function tick(){
   if(s%4===2)hat(t,true)
   else if(s%2===1)hat(t,false)
   // Sidechain-pumped progressive house supersaw chords
-  if(s===0||s===6||s===12)supersaw(t,CHORDS[bar],STEP_S*5.5,.065)
+  if(s===0||s===6||s===12)supersaw(t,CHORDS[bar],STEP_S*5.5,.11)
   // Driving off-beat EDM bassline
   if(s%2===0)bass(t,BASS[bar]*(s===14?1.5:1),STEP_S*1.65)
   // Uplifting melodic pluck lead
@@ -117,12 +117,18 @@ function tick(){
   step++
 }
 export const music={
+  unlock(){
+    if(!ensure())return
+    if(ctx.state==='suspended')ctx.resume().catch(()=>{})
+    if(running&&master)master.gain.setTargetAtTime(targetGain(),ctx.currentTime,.08)
+  },
   start(enabled=true){
     muted=!enabled
     if(!ensure())return
     running=true
-    if(master)master.gain.setTargetAtTime(targetGain(),ctx.currentTime,.12)
-    if(!timer)timer=setInterval(tick,STEP_S*1000)
+    if(ctx.state==='suspended')ctx.resume().catch(()=>{})
+    if(master)master.gain.setTargetAtTime(targetGain(),ctx.currentTime,.08)
+    if(!timer){tick();timer=setInterval(tick,STEP_S*1000)}
   },
   stop(){
     running=false
