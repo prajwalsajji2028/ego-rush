@@ -1,10 +1,10 @@
 import './style.css'
-import {createElement,Volume2,VolumeX,Target,Settings,Maximize,Minimize,Zap,Users,LogIn,Keyboard,Pencil,Signal,ChevronRight,ChevronsRight,X,Copy} from 'lucide'
+import {createElement,Volume2,VolumeX,Target,Settings,Maximize,Minimize,Zap,Users,LogIn,Keyboard,Trophy,Pencil,Signal,ChevronRight,ChevronsRight,X,Copy} from 'lucide'
 import {clearTaps,clamp,match,start,practice,resetPractice,step,STEP,tackleTarget} from './match.js'
 import {render,prepare} from './render.js'
 import {music} from './music.js'
 const $=s=>document.getElementById(s)
-const icons={Volume2,Target,Settings,Maximize,Zap,Users,LogIn,Keyboard,Pencil,Signal,ChevronRight,ChevronsRight}
+const icons={Volume2,Target,Settings,Maximize,Zap,Users,LogIn,Keyboard,Trophy,Pencil,Signal,ChevronRight,ChevronsRight}
 document.querySelectorAll('[data-icon]').forEach(n=>n.replaceWith(createElement(icons[n.dataset.icon])))
 const panel=$('panel'),overlay=$('overlay'),game=$('game')
 let config={name:'Striker',sound:true,music:true,musicVol:70,sensitivity:35,detail:'Auto',stats:false}
@@ -85,6 +85,27 @@ function controls(back=close){
   const keys=list=>'<div>'+list.map(([action,key])=>'<div class="key">'+action+'<kbd>'+key+'</kbd></div>').join('')+'</div>'
   dialog('Controls','<div class="grid">'+keys(rows.slice(0,9))+keys(rows.slice(9))+'</div><h3>On the pitch</h3><p class="muted">The ball is a free rigid body—keep it inside your foot-control circle to dribble and shield it. Hold LMB while running or standing to preview your 3D trajectory and release to strike (works as a Run-Up Strike on stationary balls!). Hold Alt + move mouse to pick the exact strike point on the ball for curl, loft, or topspin dip, and steer airborne balls with your mouse.<br>When defending, left-click on the prompt for a Slide Tackle (winning the ball first prevents fouls). Press F to ping a run for your team, Enter to chat, and hold B for voice.</p><h3>Solo practice</h3><p class="muted">R resets the ball. V changes your starting spot. G toggles the keeper. Scroll to 04 Free Kick for dead-ball strike-point practice.</p>'+btn('ok','Got it',true),back,true)
   $('ok').onclick=back
+}
+let localBoard={}
+try{localBoard=JSON.parse(localStorage.egoRushBoard)||{} }catch{}
+function recordGoal(name){
+  if(!name)return
+  localBoard[name]=(localBoard[name]||0)+1
+  try{localStorage.egoRushBoard=JSON.stringify(localBoard)}catch{}
+}
+function renderBoard(entries){
+  const merged=new Map()
+  for(const [n,g] of Object.entries(localBoard))merged.set(n,g)
+  for(const e of (entries||[]))merged.set(e.name,Math.max(merged.get(e.name)||0,e.goals))
+  const sorted=[...merged.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15)
+  if(!sorted.length)return '<p class="muted">No goals scored yet — jump into a match and score the first goal!</p>'
+  const medal=['#ffd84d','#d7e3f0','#e39a5c']
+  return sorted.map(([n,g],i)=>'<div class="key"><span><b style="color:'+(medal[i]||'#7897bb')+';margin-right:10px">#'+(i+1)+'</b>'+n+(n===config.name?' (You)':'')+'</span><span style="color:var(--aqua);font-weight:700">'+g+(g===1?' GOAL':' GOALS')+'</span></div>').join('')
+}
+$('leaderboard').onclick=()=>{
+  dialog('Top Scorers','<div id="lbRows">'+renderBoard([])+'</div>'+btn('lbClose','Close',true))
+  $('lbClose').onclick=close
+  if(connected())send({type:'leaderboard'})
 }
 $('controls').onclick=()=>controls()
 let ws,state,previous,received,slot,paused=false,locked=false,playing=false,lastSeq=-1,ping=0,typing=false,chatScope='all'
@@ -193,17 +214,17 @@ function startLocalMatch(size=5){
   music.start(config.music!==false)
   lock();frameId=requestAnimationFrame(draw)
 }
-function request(type,code,size=5){
+function request(type,code,size=5,isPublic=false){
   prepare();music.unlock()
   if(connected()){
     if(type==='quick'){toast('Auto-matching '+size+'v'+size+'…');lock()}
-    send({type,code,size,name:config.name})
+    send({type,code,size,public:isPublic,name:config.name})
   }else if(type==='quick'){
     // Static hosting (e.g. Vercel): instant auto-matchmaking into a local 5v5/3v3 match with AI squads!
     toast('Match found — starting '+size+'v'+size+'!')
     startLocalMatch(size)
   }else{
-    toast('Private rooms require a live WebSocket server (set VITE_WS_URL). Quick 5v5 & 3v3 auto-match locally!')
+    toast('Online rooms require a live WebSocket server (set VITE_WS_URL). Quick 5v5 & 3v3 work locally!')
   }
 }
 function placeBall(action){
@@ -224,24 +245,40 @@ $('practice').onclick=()=>{
 $('quick').onclick=()=>request('quick',undefined,5)
 $('quick3').onclick=()=>request('quick',undefined,3)
 $('create').onclick=()=>{
-  dialog('Create private room','<p class="muted">Choose match format for your private room:</p>'+btn('c5','5v5 Room',true)+btn('c3','3v3 Room'))
-  $('c5').onclick=()=>{close();request('create',undefined,5)}
-  $('c3').onclick=()=>{close();request('create',undefined,3)}
+  dialog('Create online room','<p class="muted">Choose match format. Empty slots stay open for online players to join (bots only fill leftover spots on Start):</p>'+btn('c5','Public 5v5 Room',true)+btn('c3','Public 3v3 Room')+btn('p5','Private 5v5 Room')+btn('p3','Private 3v3 Room'))
+  $('c5').onclick=()=>{close();request('create',undefined,5,true)}
+  $('c3').onclick=()=>{close();request('create',undefined,3,true)}
+  $('p5').onclick=()=>{close();request('create',undefined,5,false)}
+  $('p3').onclick=()=>{close();request('create',undefined,3,false)}
 }
 $('join').onclick=()=>{
-  dialog('Join room','<form id="enter"><input id="code" type="text" placeholder="ROOM CODE" aria-label="Room code" pattern="[A-Za-z0-9]{5}" maxlength="5" required autocomplete="off">'+btn('confirm','Join room',true)+'</form>')
+  dialog('Join online room','<div id="roomList" class="muted" style="margin-bottom:14px">Loading live rooms…</div><form id="enter"><input id="code" type="text" placeholder="ROOM CODE" aria-label="Room code" pattern="[A-Za-z0-9]{5}" maxlength="5" required autocomplete="off">'+btn('confirm','Join by code',true)+'</form>')
   $('code').focus()
   $('enter').onsubmit=e=>{e.preventDefault();request('join',$('code').value.trim())}
+  if(connected())send({type:'rooms'})
+  else $('roomList').textContent='Connect a WebSocket server (VITE_WS_URL) to browse live online rooms.'
 }
 function teams(m){
-  return '<div class="grid teams">'+['Blue','Red'].map((team,i)=>'<div><h3>'+team+' &nbsp; '+(m.phase==='lobby'?'':m.score[i])+'</h3>'+
-    m.players.filter(p=>p.team===i).map(p=>'<div class="key">'+p.name+(slot===p.i?' (You)':'')+'<span>'+(p.keeper?'AI keeper':p.bot?'Bot':m.host===p.i&&!m.public?'Host':'Player')+(m.phase==='end'?' · '+p.goals:'')+'</span></div>').join('')+'</div>').join('')+'</div>'
+  const inLobby=m.phase==='lobby'
+  return '<div class="grid teams">'+['Blue','Red'].map((team,i)=>'<div><h3>'+team+' &nbsp; '+(inLobby?'':m.score[i])+'</h3>'+
+    m.players.filter(p=>p.team===i).map(p=>{
+      if(inLobby&&p.bot&&!p.keeper){
+        return '<div class="key" style="opacity:.52"><em>Open slot — waiting…</em><span>OPEN</span></div>'
+      }
+      return '<div class="key">'+p.name+(slot===p.i?' (You)':'')+'<span>'+(p.keeper?'AI keeper':p.bot?'Bot':m.host===p.i?'Host':'Player')+(m.phase==='end'?' · '+p.goals:'')+'</span></div>'
+    }).join('')+'</div>').join('')+'</div>'
 }
 function lobby(m){
   const host=m.host===slot,fmt=(m.teamSize||5)+'v'+(m.teamSize||5)
-  dialog('Private '+fmt+' room','<div>Room code<button id="copy">'+m.code+'</button></div>'+teams(m)+'<p class="muted" style="margin-top:18px">Invite friends with this code. Bots fill empty spots.</p>'+btn('swap','Switch team')+(host?btn('start','Start match',true):'<p class="muted">Waiting for the host to start…</p>'),leave,true)
+  const humanCount=m.players.filter(p=>!p.bot).length,maxHumans=m.players.filter(p=>!p.keeper).length
+  const title=(m.public?'Public ':'Private ')+fmt+' room ('+humanCount+'/'+maxHumans+')'
+  dialog(title,'<div>Room code<button id="copy">'+m.code+'</button><button id="copyLink" style="margin-left:14px;color:var(--aqua);font:700 14px var(--font);letter-spacing:.08em;display:inline-flex">COPY INVITE LINK</button></div>'+teams(m)+'<p class="muted" style="margin-top:18px">Share the room code or invite link so online players can join open slots. Any remaining open slots fill with AI when the match starts.</p>'+btn('swap','Switch team')+(host?btn('start','Start match',true):'<p class="muted">Waiting for the host to start…</p>'),leave,true)
   $('copy').append(createElement(Copy))
   $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(m.code);toast('Room code copied')}catch{toast('Room code   '+m.code)}}
+  $('copyLink').onclick=async()=>{
+    const url=location.origin+location.pathname+'?room='+m.code
+    try{await navigator.clipboard.writeText(url);toast('Invite link copied!')}catch{toast(url)}
+  }
   $('swap').onclick=()=>send({type:'switch'})
   if(host)$('start').onclick=()=>{lock();send({type:'start'})}
 }
@@ -270,7 +307,14 @@ function connect(){
   try{ws=new WebSocket(wsUrl)}catch{
     $('status').textContent='Local AI Ready';$('status').className='live';return
   }
-  ws.onopen=()=>{wsRetries=0;$('status').textContent='Online';$('status').className='live';send({type:'ping',t:Date.now()})}
+  ws.onopen=()=>{
+    wsRetries=0;$('status').textContent='Online';$('status').className='live';send({type:'ping',t:Date.now()})
+    const invite=new URLSearchParams(location.search).get('room')
+    if(invite&&!playing&&!solo){
+      history.replaceState(null,'',location.pathname)
+      request('join',invite.trim().toUpperCase())
+    }
+  }
   ws.onclose=()=>{
     if(!solo&&(state||slot!=null)){leave();toast('Connection lost. Reconnecting…')}
     wsRetries++
@@ -285,6 +329,23 @@ function connect(){
   ws.onmessage=e=>{
     const m=JSON.parse(e.data)
     if(m.error)return toast(m.error)
+    if(m.type==='leaderboard'){
+      const box=$('lbRows')
+      if(box)box.innerHTML=renderBoard(m.board)
+      return
+    }
+    if(m.type==='rooms'){
+      const box=$('roomList')
+      if(box){
+        const open=(m.rooms||[]).filter(r=>r.public&&r.humans<r.max)
+        if(!open.length){box.innerHTML='<p class="muted">No open public rooms right now — create one or enter a code below.</p>'}
+        else{
+          box.innerHTML='<h3>Live Online Rooms</h3>'+open.map(r=>'<div class="key"><span>'+r.code+' · '+r.size+'v'+r.size+' ('+r.humans+'/'+r.max+') · '+(r.phase==='lobby'?'LOBBY':'LIVE')+'</span><button class="btn go" style="width:auto;margin:0;padding:5px 14px;font-size:15px" data-join="'+r.code+'">Join</button></div>').join('')
+          box.querySelectorAll('[data-join]').forEach(b=>b.onclick=()=>{close();request('join',b.dataset.join)})
+        }
+      }
+      return
+    }
     if(m.type==='chat'){pushChat(m.name,m.team,m.text,m.scope);effect(640,.08,.08);return}
     if(m.type==='voice'){playVoice(m.data,m.mime,m.name);return}
     if(m.pong){ping=Date.now()-m.pong;$('ping').textContent=ping+' ms';return}
@@ -308,7 +369,11 @@ function connect(){
 function soundEvent(m){
     if(m.event&&m.seq!==lastSeq){
       lastSeq=m.seq
-      if(m.event.name==='Goal')effect(200,.68,.28)
+      if(m.event.name==='Goal'){
+        effect(200,.68,.28)
+        const scorer=m.players[m.event.i]
+        if(scorer&&!scorer.bot&&(m.practice||scorer.team===m.scoring))recordGoal(scorer.name)
+      }
       else if(m.event.name==='Free kick')effect(1350,.32,.22)
       else if(m.event.name==='Mark'&&m.players[m.event.i]?.team===state?.players[slot]?.team)effect(740,.11,.14)
       else if(m.event.name==='Post')effect(880,.19,.24)

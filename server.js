@@ -30,7 +30,8 @@ function setSlot(c,player){
   }
 }
 export function attach(server){
-  const rooms=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:65536})
+  const rooms=new Map(),leaderboard=new Map(),wss=new WebSocketServer({noServer:true,maxPayload:65536})
+  const topScorers=()=>[...leaderboard.entries()].sort((a,b)=>b[1]-a[1]).slice(0,15).map(([name,goals])=>({name,goals}))
   server.on('upgrade',(req,socket,head)=>{
     if(req.url!=='/match')return
     const allow=process.env.ALLOW_ORIGIN
@@ -59,13 +60,20 @@ export function attach(server){
       if(!d||typeof d!=='object')return
       const r=c.room
       if(d.type==='ping')return send(c,{pong:d.t})
+      if(d.type==='leaderboard')return send(c,{type:'leaderboard',board:topScorers()})
+      if(d.type==='rooms'){
+        const list=[...rooms.values()]
+          .filter(rm=>rm.game.phase!=='end')
+          .map(rm=>({code:rm.code,size:rm.size,humans:rm.clients.size,max:(rm.size-1)*2,phase:rm.game.phase,public:rm.public}))
+        return send(c,{type:'rooms',rooms:list})
+      }
       if(d.type==='leave')return leave(c)
       const error=error=>send(c,{error})
       if(!r){
         let room
         if(d.type==='join'){
           room=rooms.get(String(d.code).toUpperCase())
-          if(!room||room.public)return error('Room not found. Check the code.')
+          if(!room)return error('Room not found. Check the code.')
           if(room.game.phase==='end')return error('This match has finished.')
         }else if(d.type==='quick'||d.type==='create'){
           const size=d.size===3?3:5
@@ -74,9 +82,9 @@ export function attach(server){
           if(!room){
             let code
             do{code=Array.from({length:5},()=>alphabet[randomInt(alphabet.length)]).join('')}while(rooms.has(code))
-            room={code,size,public:d.type==='quick',host:c,game:match(size),inputs:{},clients:new Set()}
+            room={code,size,public:d.type==='quick'||!!d.public,host:c,game:match(size),inputs:{},clients:new Set()}
             rooms.set(code,room)
-            if(room.public)start(room.game)
+            if(d.type==='quick')start(room.game)
           }
         }else return
         const order=room.size===3?[0,3,1,4]:[0,5,1,6,2,7,3,8]
@@ -134,6 +142,13 @@ export function attach(server){
           if(now-c.lastInput>600)r.inputs[c.slot]={yaw:m.players[c.slot].yaw}
         }
         step(m,r.inputs)
+        if(m.event?.name==='Goal'&&m.seq!==r.lastGoalSeq){
+          r.lastGoalSeq=m.seq
+          const scorer=m.players[m.event.i]
+          if(scorer&&!scorer.bot&&scorer.team===m.scoring){
+            leaderboard.set(scorer.name,(leaderboard.get(scorer.name)||0)+1)
+          }
+        }
         for(const a of Object.values(r.inputs))clearTaps(a)
         if(tick%2===0||m.phase==='end')broadcast(r)
       }

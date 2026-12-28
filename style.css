@@ -52,9 +52,9 @@ h1 img{width:100%;display:block}
 .primary svg{fill:currentColor;color:inherit;transform:skew(-10deg)}
 .primary svg:last-child{color:inherit;stroke-width:3;width:1.1em;fill:none}
 footer{bottom:4.7vh}
-#controls,#signal{display:flex;align-items:center;gap:12px}
-#controls{font:700 clamp(17px,1.35vw,26px) var(--font);text-transform:uppercase;letter-spacing:.1em}
-#controls svg{width:1.55em;stroke-width:1.8}
+#controls,#leaderboard,#signal{display:flex;align-items:center;gap:12px}
+#controls,#leaderboard{font:700 clamp(17px,1.35vw,26px) var(--font);text-transform:uppercase;letter-spacing:.1em}
+#controls svg,#leaderboard svg{width:1.55em;stroke-width:1.8}
 #signal{font-size:15px;gap:8px;text-shadow:0 1px 5px black}
 #signal svg{color:var(--aqua);stroke-width:3}
 #overlay{display:flex;align-items:center;justify-content:center;background:#01061bba}
