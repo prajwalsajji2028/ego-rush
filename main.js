@@ -3,6 +3,10 @@ import {createElement,Volume2,VolumeX,Target,Settings,Maximize,Minimize,Zap,User
 import {clearTaps,clamp,match,start,practice,resetPractice,step,STEP,tackleTarget} from './match.js'
 import {render,prepare} from './render.js'
 import {music} from './music.js'
+import {inject} from '@vercel/analytics'
+
+// Initialize Vercel Web Analytics
+inject()
 const $=s=>document.getElementById(s)
 const icons={Volume2,Target,Settings,Maximize,Zap,Users,LogIn,Keyboard,Trophy,Pencil,Signal,ChevronRight,ChevronsRight}
 document.querySelectorAll('[data-icon]').forEach(n=>n.replaceWith(createElement(icons[n.dataset.icon])))
